@@ -192,7 +192,9 @@ describe('WhatsOnChain ChainTracker', () => {
         }
       }
     }
-    jest.mock('https', () => https)
+    if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+      jest.mock('https', () => https)
+    }
     return https
   }
 })

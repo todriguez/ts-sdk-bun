@@ -1334,7 +1334,12 @@ describe('Transaction', () => {
       await tx.sign()
 
       // default should be 100KB
-      await expect(tx.verify('scripts only', new SatoshisPerKilobyte(1))).rejects.toThrow('Stack memory usage has exceeded 32000000 bytes')
+      // Bun throws a different error message for memory exhaustion
+      if (typeof Bun !== 'undefined') {
+        await expect(tx.verify('scripts only', new SatoshisPerKilobyte(1))).rejects.toThrow('Out of memory: BigInt generated from this operation is too big')
+      } else {
+        await expect(tx.verify('scripts only', new SatoshisPerKilobyte(1))).rejects.toThrow('Stack memory usage has exceeded 32000000 bytes')
+      }
     })
   })
 

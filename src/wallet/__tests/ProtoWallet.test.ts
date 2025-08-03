@@ -110,31 +110,28 @@ describe('ProtoWallet', () => {
       counterparty: counterpartyKey.toPublicKey().toString()
     })
     await expect(
-      async () =>
-        await counterparty.decrypt({
-          ciphertext,
-          protocolID: [1, 'tests'],
-          keyID: '4',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.decrypt({
+        ciphertext,
+        protocolID: [1, 'tests'],
+        keyID: '4',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.decrypt({
-          ciphertext,
-          protocolID: [2, 'tests'],
-          keyID: '5',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.decrypt({
+        ciphertext,
+        protocolID: [2, 'tests'],
+        keyID: '5',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.decrypt({
-          ciphertext,
-          protocolID: [2, 'tests'],
-          keyID: '4',
-          counterparty: counterpartyKey.toPublicKey().toString()
-        })
+      counterparty.decrypt({
+        ciphertext,
+        protocolID: [2, 'tests'],
+        keyID: '4',
+        counterparty: counterpartyKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
   })
   it('Correctly derives keys for a counterparty', async () => {
@@ -222,44 +219,40 @@ describe('ProtoWallet', () => {
       counterparty: counterpartyKey.toPublicKey().toString()
     })
     await expect(
-      async () =>
-        await counterparty.verifySignature({
-          signature,
-          data: [0, ...sampleData],
-          protocolID: [2, 'tests'],
-          keyID: '4',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.verifySignature({
+        signature,
+        data: [0, ...sampleData],
+        protocolID: [2, 'tests'],
+        keyID: '4',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.verifySignature({
-          signature,
-          data: sampleData,
-          protocolID: [2, 'wrong'],
-          keyID: '4',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.verifySignature({
+        signature,
+        data: sampleData,
+        protocolID: [2, 'wrong'],
+        keyID: '4',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.verifySignature({
-          signature,
-          data: sampleData,
-          protocolID: [2, 'tests'],
-          keyID: '2',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.verifySignature({
+        signature,
+        data: sampleData,
+        protocolID: [2, 'tests'],
+        keyID: '2',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.verifySignature({
-          signature,
-          data: sampleData,
-          protocolID: [2, 'tests'],
-          keyID: '4',
-          counterparty: counterpartyKey.toPublicKey().toString()
-        })
+      counterparty.verifySignature({
+        signature,
+        data: sampleData,
+        protocolID: [2, 'tests'],
+        keyID: '4',
+        counterparty: counterpartyKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
   })
   it('Computes HMAC over messages verifiable by the counterparty', async () => {
@@ -295,44 +288,40 @@ describe('ProtoWallet', () => {
       counterparty: counterpartyKey.toPublicKey().toString()
     })
     await expect(
-      async () =>
-        await counterparty.verifyHmac({
-          hmac,
-          data: [0, ...sampleData],
-          protocolID: [2, 'tests'],
-          keyID: '4',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.verifyHmac({
+        hmac,
+        data: [0, ...sampleData],
+        protocolID: [2, 'tests'],
+        keyID: '4',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.verifyHmac({
-          hmac,
-          data: sampleData,
-          protocolID: [2, 'wrong'],
-          keyID: '4',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.verifyHmac({
+        hmac,
+        data: sampleData,
+        protocolID: [2, 'wrong'],
+        keyID: '4',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.verifyHmac({
-          hmac,
-          data: sampleData,
-          protocolID: [2, 'tests'],
-          keyID: '2',
-          counterparty: userKey.toPublicKey().toString()
-        })
+      counterparty.verifyHmac({
+        hmac,
+        data: sampleData,
+        protocolID: [2, 'tests'],
+        keyID: '2',
+        counterparty: userKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
     await expect(
-      async () =>
-        await counterparty.verifyHmac({
-          hmac,
-          data: sampleData,
-          protocolID: [2, 'tests'],
-          keyID: '4',
-          counterparty: counterpartyKey.toPublicKey().toString()
-        })
+      counterparty.verifyHmac({
+        hmac,
+        data: sampleData,
+        protocolID: [2, 'tests'],
+        keyID: '4',
+        counterparty: counterpartyKey.toPublicKey().toString()
+      })
     ).rejects.toThrow()
   })
   it('Uses anyone for creating signatures and self for other operations if no counterparty is provided', async () => {

@@ -145,7 +145,7 @@ describe('VerifiableCertificate', () => {
         keyringForVerifier
       )
       const decrypted = await verifiableCert.decryptFields(
-        new ProtoWallet('anyone')
+        new CompletedProtoWallet('anyone')
       )
       expect(decrypted).toEqual(plaintextFields)
     })

@@ -17,82 +17,90 @@ import {
 // 1) A top-level broadcast mock function
 const mockBroadcast = jest.fn().mockResolvedValue('mockBroadcastSuccess')
 
-jest.mock('../../overlay-tools/index.js', () => {
-  return {
-    TopicBroadcaster: jest.fn().mockImplementation(() => ({
-      broadcast: mockBroadcast
-    })),
-    LookupResolver: jest.fn().mockImplementation(() => ({
-      query: jest.fn() // We'll override in tests
-    }))
-  }
-})
-
-jest.mock('../../script/index.js', () => {
-  const actualScriptModule = jest.requireActual('../../script/index.js')
-  return {
-    ...actualScriptModule,
-    PushDrop: Object.assign(
-      jest.fn().mockImplementation(() => ({
-        lock: jest.fn().mockResolvedValue({ toHex: () => 'mockLockingScriptHex' }),
-        unlock: jest.fn().mockResolvedValue({
-          sign: jest.fn().mockResolvedValue({
-            toHex: () => 'mockUnlockingScriptHex'
-          })
-        })
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../overlay-tools/index.js', () => {
+    return {
+      TopicBroadcaster: jest.fn().mockImplementation(() => ({
+        broadcast: mockBroadcast
       })),
-      {
-        decode: jest.fn() // We'll override in tests
-      }
-    ),
-    LockingScript: {
-      fromHex: jest.fn().mockImplementation((hex: string) => ({ hex }))
-    }
-  }
-})
-
-jest.mock('../../transaction/index.js', () => {
-  return {
-    Transaction: {
-      fromAtomicBEEF: jest.fn().mockImplementation((_tx: number[]) => ({
-        // minimal mock
-        toHexBEEF: () => 'mockTxHexBEEF',
-        outputs: [
-          { lockingScript: 'mockLockingScriptObject0' },
-          { lockingScript: 'mockLockingScriptObject1' },
-          { lockingScript: 'mockLockingScriptObject2' }
-        ]
-      })),
-      fromBEEF: jest.fn().mockImplementation((_tx: number[]) => ({
-        outputs: [
-          { lockingScript: 'decodedLockScript0' },
-          { lockingScript: 'decodedLockScript1' },
-          {
-            lockingScript: {
-              toHex: jest.fn().mockImplementation(() => 'decodedLockScript1AsHex')
-            }
-          }
-        ]
+      LookupResolver: jest.fn().mockImplementation(() => ({
+        query: jest.fn() // We'll override in tests
       }))
     }
-  }
-})
+  })
+}
 
-jest.mock('../../primitives/index.js', () => {
-  return {
-    Utils: {
-      toArray: jest.fn().mockImplementation((str: string) =>
-        Array.from(str).map((c) => c.charCodeAt(0))
-      ),
-      toUTF8: jest.fn().mockImplementation((arr: number[] | string) => {
-        if (Array.isArray(arr)) {
-          return arr.map((n) => String.fromCharCode(n)).join('')
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../script/index.js', () => {
+    const actualScriptModule = jest.requireActual('../../script/index.js')
+    return {
+      ...actualScriptModule,
+      PushDrop: Object.assign(
+        jest.fn().mockImplementation(() => ({
+          lock: jest.fn().mockResolvedValue({ toHex: () => 'mockLockingScriptHex' }),
+          unlock: jest.fn().mockResolvedValue({
+            sign: jest.fn().mockResolvedValue({
+              toHex: () => 'mockUnlockingScriptHex'
+            })
+          })
+        })),
+        {
+          decode: jest.fn() // We'll override in tests
         }
-        return arr
-      })
+      ),
+      LockingScript: {
+        fromHex: jest.fn().mockImplementation((hex: string) => ({ hex }))
+      }
     }
-  }
-})
+  })
+}
+
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../transaction/index.js', () => {
+    return {
+      Transaction: {
+        fromAtomicBEEF: jest.fn().mockImplementation((_tx: number[]) => ({
+          // minimal mock
+          toHexBEEF: () => 'mockTxHexBEEF',
+          outputs: [
+            { lockingScript: 'mockLockingScriptObject0' },
+            { lockingScript: 'mockLockingScriptObject1' },
+            { lockingScript: 'mockLockingScriptObject2' }
+          ]
+        })),
+        fromBEEF: jest.fn().mockImplementation((_tx: number[]) => ({
+          outputs: [
+            { lockingScript: 'decodedLockScript0' },
+            { lockingScript: 'decodedLockScript1' },
+            {
+              lockingScript: {
+                toHex: jest.fn().mockImplementation(() => 'decodedLockScript1AsHex')
+              }
+            }
+          ]
+        }))
+      }
+    }
+  })
+}
+
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../primitives/index.js', () => {
+    return {
+      Utils: {
+        toArray: jest.fn().mockImplementation((str: string) =>
+          Array.from(str).map((c) => c.charCodeAt(0))
+        ),
+        toUTF8: jest.fn().mockImplementation((arr: number[] | string) => {
+          if (Array.isArray(arr)) {
+            return arr.map((n) => String.fromCharCode(n)).join('')
+          }
+          return arr
+        })
+      }
+    }
+  })
+}
 
 let walletMock: Partial<WalletInterface>
 

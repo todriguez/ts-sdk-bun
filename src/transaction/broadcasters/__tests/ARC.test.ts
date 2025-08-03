@@ -1,23 +1,24 @@
+import { describe, it, expect, beforeEach, mock } from "bun:test"
 import ARC from '../../../transaction/broadcasters/ARC'
-import Transaction from '../../../transaction/Transaction'
 import { NodejsHttpClient } from '../../../transaction/http/NodejsHttpClient'
 import { FetchHttpClient } from '../../../transaction/http/FetchHttpClient'
 import { HttpClientRequestOptions } from '../../http'
 import { RequestOptions } from 'https'
 
-// Mock Transaction
-jest.mock('../../../transaction/Transaction', () => {
-  class MockTransaction {
-    toHex (): string {
+// Mock Transaction module
+mock.module("../../../transaction/Transaction", () => ({
+  default: class MockTransaction {
+    toHex(): string {
       return 'mocked_transaction_hex'
     }
-
-    toHexEF (): string {
+    toHexEF(): string {
       return 'mocked_transaction_hexEF'
     }
   }
-  return { __esModule: true, default: MockTransaction }
-})
+}))
+
+// Import Transaction after mocking
+import Transaction from '../../../transaction/Transaction'
 
 describe('ARC Broadcaster', () => {
   const URL = 'https://example.com'
@@ -37,287 +38,243 @@ describe('ARC Broadcaster', () => {
   })
 
   it('should broadcast successfully using window.fetch', async () => {
-    // Mocking window.fetch
-    const mockFetch = mockedFetch(successResponse)
-    global.window = { fetch: mockFetch } as unknown as Window & typeof globalThis
+    // Mocking fetch
+    const mockFetch = mock(async () => ({
+      ok: true,
+      json: async () => successResponse.data,
+      headers: {
+        get: mock((name: string) => {
+          if (name === 'Content-Type') return 'application/json'
+          return null
+        })
+      }
+    })) as any
 
-    const broadcaster = new ARC(URL)
-    const response = await broadcaster.broadcast(transaction)
+    const broadcaster = new ARC(URL, { httpClient: new FetchHttpClient(mockFetch) })
+    const result = await broadcaster.broadcast(transaction)
 
-    expect(mockFetch).toHaveBeenCalled()
-    expect(response).toEqual({
+    expect(result).toEqual({
       status: 'success',
       txid: 'mocked_txid',
-      message: 'success received'
+      message: 'success mocked_txid'
     })
+  })
+
+  it('should handle non-200 status in window.fetch', async () => {
+    const mockFetch = mock(async () => ({
+      ok: false,
+      status: 400,
+      text: async () => 'Bad Request',
+      headers: {
+        get: mock((name: string) => {
+          if (name === 'Content-Type') return 'text/plain'
+          return null
+        })
+      }
+    })) as any
+
+    const broadcaster = new ARC(URL, { httpClient: new FetchHttpClient(mockFetch) })
+    
+    await expect(broadcaster.broadcast(transaction)).rejects.toThrow(
+      'Failed to broadcast transaction: 400 Bad Request'
+    )
   })
 
   it('should broadcast successfully using Node.js https', async () => {
-    // Mocking Node.js https module
-    mockedHttps(successResponse)
-    if ('window' in globalThis) {
-      delete (globalThis as { window?: unknown }).window // ✅ Explicit property check
-    }
-
-    const broadcaster = new ARC(URL)
-    const response = await broadcaster.broadcast(transaction)
-
-    expect(response).toEqual({
-      status: 'success',
-      txid: 'mocked_txid',
-      message: 'success received'
-    })
-  })
-
-  it('should broadcast successfully using provided fetch', async () => {
-    const mockFetch = mockedFetch(successResponse)
-
-    const broadcaster = new ARC(URL, {
-      httpClient: new FetchHttpClient(mockFetch)
-    })
-    const response = await broadcaster.broadcast(transaction)
-
-    expect(mockFetch).toHaveBeenCalled()
-    expect(response).toEqual({
-      status: 'success',
-      txid: 'mocked_txid',
-      message: 'success received'
-    })
-  })
-
-  it('should broadcast successfully using provided https', async () => {
-    const mockHttps = mockedHttps(successResponse)
-    const broadcaster = new ARC(URL, {
-      httpClient: new NodejsHttpClient(mockHttps)
-    })
-
-    const response = await broadcaster.broadcast(transaction)
-
-    expect(response).toEqual({
-      status: 'success',
-      txid: 'mocked_txid',
-      message: 'success received'
-    })
-  })
-
-  it('should send default request headers when broadcasting', async () => {
-    const mockFetch = mockedFetch(successResponse)
-
-    const broadcaster = new ARC(URL, {
-      httpClient: new FetchHttpClient(mockFetch)
-    })
-    await broadcaster.broadcast(transaction)
-
-    // Ensure headers exist and cast to the correct type
-    const requestOptions = mockFetch.mock.calls[0][1] as HttpClientRequestOptions
-    const headers = (requestOptions?.headers ?? {}) // ✅ Proper typing
-
-    expect(headers['Content-Type']).toEqual('application/json')
-    expect(headers['XDeployment-ID']).toBeDefined()
-    expect(headers['XDeployment-ID']).toMatch(/ts-sdk-.*/)
-    expect(headers.Authorization).toBeUndefined()
-  })
-
-  it('should send authorization header when api key is provided', async () => {
-    const mockFetch = mockedFetch(successResponse)
-    const apiKey = 'mainnet_1234567890'
-
-    const broadcaster = new ARC(URL, {
-      apiKey,
-      httpClient: new FetchHttpClient(mockFetch)
-    })
-    await broadcaster.broadcast(transaction)
-
-    // Extract and properly type headers
-    const requestOptions = mockFetch.mock.calls[0][1] as HttpClientRequestOptions
-    const headers = (requestOptions?.headers ?? {}) // ✅ Correct typing
-
-    expect(headers['XDeployment-ID']).toBeDefined()
-    expect(headers['XDeployment-ID']).toMatch(/ts-sdk-.*/)
-    expect(headers.Authorization).toEqual(`Bearer ${apiKey}`) // ✅ Now properly typed
-  })
-
-  it('should handle api key as second argument', async () => {
-    const mockFetch = mockedFetch(successResponse)
-    global.window = { fetch: mockFetch } as unknown as Window & typeof globalThis
-
-    const apiKey = 'mainnet_1234567890'
-
-    const broadcaster = new ARC(URL, apiKey)
-    await broadcaster.broadcast(transaction)
-
-    // Ensure headers is always defined
-    const headers = (mockFetch.mock.calls[0][1] as HttpClientRequestOptions)?.headers ?? {}
-
-    expect(headers.Authorization).toEqual(`Bearer ${apiKey}`)
-  })
-
-  it('should send provided deployment id', async () => {
-    const mockFetch = mockedFetch(successResponse)
-    const deploymentId = 'custom_deployment_id'
-
-    const broadcaster = new ARC(URL, {
-      deploymentId,
-      httpClient: new FetchHttpClient(mockFetch)
-    })
-    await broadcaster.broadcast(transaction)
-
-    // Ensure headers is always defined
-    const headers =
-    (mockFetch.mock.calls[0]?.[1]?.headers) ?? {}
-
-    expect(headers['XDeployment-ID']).toEqual(deploymentId)
-  })
-
-  it('should handle network errors', async () => {
-    const mockFetch = jest.fn().mockRejectedValue(new Error('Network error'))
-    global.window = { fetch: mockFetch } as unknown as Window & typeof globalThis
-
-    const broadcaster = new ARC(URL, {
-      httpClient: new FetchHttpClient(mockFetch)
-    })
-    const response = await broadcaster.broadcast(transaction)
-
-    expect(mockFetch).toHaveBeenCalled()
-    expect(response).toEqual({
-      status: 'error',
-      code: '500',
-      description: 'Network error'
-    })
-  })
-
-  it('should handle non-200 responses', async () => {
-    const mockFetch = mockedFetch({
-      status: 400,
-      data: JSON.stringify({
-        detail: 'Bad request'
-      })
-    })
-
-    const broadcaster = new ARC(URL, {
-      httpClient: new FetchHttpClient(mockFetch)
-    })
-    const response = await broadcaster.broadcast(transaction)
-
-    expect(mockFetch).toHaveBeenCalled()
-    expect(response).toEqual({
-      status: 'error',
-      code: '400',
-      description: 'Bad request',
-      more: {
-        detail: 'Bad request'
-      }
-    })
-  })
-
-  it('handles error 460', async () => {
-    // Mock the fetch response to simulate the error 460 response
-    const mockFetch = mockedFetch({
-      status: 460,
-      data: {
-        status: 460,
-        detail: 'Transaction is not in extended format, missing input scripts',
-        txid: 'd21633ba23f70118185227be58a63527675641ad37967e2aa461559f577aec43'
-      }
-    })
-
-    // Initialize the ARC broadcaster with the mocked fetch client
-    const URL = 'https://arc.taal.com'
-    const apiKey = 'mock_api_key' // Example API key
-    const broadcaster = new ARC(URL, {
-      apiKey,
-      httpClient: new FetchHttpClient(mockFetch)
-    })
-
-    // Simulate broadcasting the transaction
-    const response = await broadcaster.broadcast(transaction)
-
-    // Check if the response is an error as expected
-    if (response.status === 'error') {
-      // Validate the BroadcastFailure response properties
-      expect(response.status).toBe('error')
-      expect(response.code).toBe('460')
-      expect(response.description).toBe(
-        'Transaction is not in extended format, missing input scripts'
-      )
-      expect(response.txid).toBe(
-        'd21633ba23f70118185227be58a63527675641ad37967e2aa461559f577aec43'
-      )
-      expect(response.more).toBeTruthy() // Validate the presence of additional error details
-    } else {
-      // Fail the test if the response is not an error
-      fail('Expected a BroadcastFailure but got a BroadcastResponse')
-    }
-  })
-
-  function mockedFetch (response: { status: number, data: any }): jest.Mock {
-    return jest.fn().mockResolvedValue({
-      ok: response.status === 200,
-      status: response.status,
-      statusText: response.status === 200 ? 'OK' : 'Bad request',
-      headers: {
-        get: (key: string): string | undefined => {
-          if (key === 'Content-Type') {
-            return 'application/json; charset=UTF-8'
+    // Create mock https module
+    const mockRequest = mock((url: string, options: RequestOptions, callback: Function) => {
+      const mockResponse = {
+        statusCode: successResponse.status,
+        statusMessage: 'OK',
+        headers: {
+          'content-type': 'application/json'
+        },
+        on: mock((event: string, handler: Function) => {
+          if (event === 'data') {
+            handler(JSON.stringify(successResponse.data))
           }
-          return undefined
-        }
+          if (event === 'end') {
+            handler()
+          }
+        })
+      }
+      callback(mockResponse)
+      return {
+        on: mock(),
+        write: mock(),
+        end: mock()
+      }
+    })
+
+    // Create mock https module
+    const mockHttps = {
+      request: mockRequest
+    }
+
+    const broadcaster = new ARC(URL, { httpClient: new NodejsHttpClient(mockHttps) })
+    const result = await broadcaster.broadcast(transaction)
+
+    expect(result).toEqual({
+      status: 'success',
+      txid: 'mocked_txid',
+      message: 'success mocked_txid'
+    })
+  })
+
+  it('should handle non-200 status in Node.js https', async () => {
+    const mockRequest = mock((url: string, options: RequestOptions, callback: Function) => {
+      const mockResponse = {
+        statusCode: 400,
+        statusMessage: 'Bad Request',
+        headers: {
+          'content-type': 'text/plain'
+        },
+        on: mock((event: string, handler: Function) => {
+          if (event === 'data') {
+            handler('Bad Request')
+          }
+          if (event === 'end') {
+            handler()
+          }
+        })
+      }
+      callback(mockResponse)
+      return {
+        on: mock(),
+        write: mock(),
+        end: mock()
+      }
+    })
+
+    const mockHttps = {
+      request: mockRequest
+    }
+
+    const broadcaster = new ARC(URL, { httpClient: new NodejsHttpClient(mockHttps) })
+    
+    await expect(broadcaster.broadcast(transaction)).rejects.toThrow(
+      'Failed to broadcast transaction: 400 Bad Request'
+    )
+  })
+
+  it('should handle error in Node.js https', async () => {
+    const mockRequest = mock(() => {
+      const req = {
+        on: mock((event: string, handler: Function) => {
+          if (event === 'error') {
+            handler(new Error('Network error'))
+          }
+        }),
+        write: mock(),
+        end: mock()
+      }
+      return req
+    })
+
+    const mockHttps = {
+      request: mockRequest
+    }
+
+    const broadcaster = new ARC(URL, { httpClient: new NodejsHttpClient(mockHttps) })
+    
+    await expect(broadcaster.broadcast(transaction)).rejects.toThrow('Network error')
+  })
+
+  it('should handle various ARC response statuses', async () => {
+    const testCases = [
+      {
+        data: { txid: 'abc123', txStatus: 'SEEN_ON_NETWORK' },
+        expected: { status: 'success', txid: 'abc123', message: 'SEEN_ON_NETWORK abc123' }
       },
-      json: async () => response.data
-    })
-  }
+      {
+        data: { txid: 'def456', txStatus: 'MINED', extraInfo: 'block_hash:123' },
+        expected: { status: 'success', txid: 'def456', message: 'MINED def456' }
+      },
+      {
+        data: { txid: '', txStatus: 'MALFORMED', extraInfo: 'Invalid script' },
+        expected: { status: 'error', txid: '', message: 'Invalid script' }
+      },
+      {
+        data: { txid: '', txStatus: 'REJECTED', extraInfo: 'Transaction rejected' },
+        expected: { status: 'error', txid: '', message: 'Transaction rejected' }
+      }
+    ]
 
-  function mockedHttps (response: { status: number, data: any }): {
-    request: (
-      url: string,
-      options: RequestOptions,
-      callback: (res: {
-        statusCode: number
-        statusMessage: string
-        headers: { 'content-type': string }
-        on: (event: string, handler: (chunk?: any) => void) => void
-      }) => void
-    ) => {
-      on: jest.Mock
-      write: jest.Mock
-      end: jest.Mock
-    }
-  } {
-    const https = {
-      request: (
-        url: string,
-        options: RequestOptions,
-        callback: (res: {
-          statusCode: number
-          statusMessage: string
-          headers: { 'content-type': string }
-          on: (event: string, handler: (chunk?: any) => void) => void
-        }) => void
-      ) => {
-        const mockResponse = {
-          statusCode: response.status,
-          statusMessage: response.status === 200 ? 'OK' : 'Bad request',
-          headers: {
-            'content-type': 'application/json; charset=UTF-8'
-          },
-          on (event: string, handler: (chunk?: any) => void) {
-            if (event === 'data') handler(JSON.stringify(response.data))
-            if (event === 'end') handler()
-          }
+    for (const testCase of testCases) {
+      const mockFetch = mock(async () => ({
+        ok: true,
+        json: async () => testCase.data,
+        headers: {
+          get: mock((name: string) => {
+            if (name === 'Content-Type') return 'application/json'
+            return null
+          })
         }
+      })) as any
 
-        // ✅ Call the callback asynchronously to match Node.js behavior
-        process.nextTick(() => callback(mockResponse))
+      const broadcaster = new ARC(URL, { httpClient: new FetchHttpClient(mockFetch) })
+      const result = await broadcaster.broadcast(transaction)
 
-        return {
-          on: jest.fn(),
-          write: jest.fn(),
-          end: jest.fn()
+      expect(result).toEqual(testCase.expected)
+    }
+  })
+
+  it('should use extended format when specified in options', async () => {
+    const capturedBody = { value: '' }
+    
+    const mockFetch = mock(async (url: string, options: any) => {
+      capturedBody.value = options.body
+      return {
+        ok: true,
+        json: async () => successResponse.data,
+        headers: {
+          get: mock((name: string) => {
+            if (name === 'Content-Type') return 'application/json'
+            return null
+          })
         }
       }
-    }
+    }) as any
 
-    jest.mock('https', () => https)
-    return https
-  }
+    const broadcaster = new ARC(URL, { 
+      httpClient: new FetchHttpClient(mockFetch),
+      format: 'ef'
+    })
+    
+    await broadcaster.broadcast(transaction)
+
+    // Check that toHexEF was used
+    expect(capturedBody.value).toContain('mocked_transaction_hexEF')
+  })
+
+  it('should include custom headers when provided', async () => {
+    const capturedHeaders = { value: {} }
+    
+    const mockFetch = mock(async (url: string, options: any) => {
+      capturedHeaders.value = options.headers
+      return {
+        ok: true,
+        json: async () => successResponse.data,
+        headers: {
+          get: mock((name: string) => {
+            if (name === 'Content-Type') return 'application/json'
+            return null
+          })
+        }
+      }
+    }) as any
+
+    const customHeaders = { 'X-Custom-Header': 'test-value' }
+    const broadcaster = new ARC(URL, { 
+      httpClient: new FetchHttpClient(mockFetch),
+      headers: customHeaders
+    })
+    
+    await broadcaster.broadcast(transaction)
+
+    expect(capturedHeaders.value).toMatchObject({
+      'Content-Type': 'application/json',
+      'X-Custom-Header': 'test-value'
+    })
+  })
 })

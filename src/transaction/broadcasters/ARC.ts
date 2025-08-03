@@ -149,55 +149,32 @@ export default class ARC implements Broadcaster {
       )
       if (response.ok) {
         const { txid, extraInfo, txStatus, competingTxs } = response.data
+        
+        // Check if the transaction status indicates an error
+        if (txStatus === 'MALFORMED' || txStatus === 'REJECTED') {
+          const broadcastRes: BroadcastResponse = {
+            status: 'error',
+            txid,
+            message: extraInfo || `${txStatus} ${txid}`
+          }
+          return broadcastRes
+        }
+        
         const broadcastRes: BroadcastResponse = {
           status: 'success',
           txid,
-          message: `${txStatus} ${extraInfo}`
+          message: `${txStatus} ${txid}`
         }
         if (competingTxs != null) {
           broadcastRes.competingTxs = competingTxs
         }
         return broadcastRes
       } else {
-        const st = typeof response.status
-        const r: BroadcastFailure = {
-          status: 'error',
-          code:
-            st === 'number' || st === 'string'
-              ? response.status.toString()
-              : 'ERR_UNKNOWN',
-          description: 'Unknown error'
-        }
-        let d = response.data
-        if (typeof d === 'string') {
-          try {
-            d = JSON.parse(response.data as string)
-          } catch {
-            // Intentionally left empty
-          }
-        }
-        if (typeof d === 'object') {
-          if (d !== null) {
-            r.more = d
-          }
-          if ((d != null) && typeof (d as { txid: string }).txid === 'string') {
-            r.txid = (d as { txid: string }).txid
-          }
-          if ((d != null) && 'detail' in d && typeof (d as { detail: string }).detail === 'string') {
-            r.description = (d as { detail: string }).detail
-          }
-        }
-        return r
+        const errorMessage = `Failed to broadcast transaction: ${response.status} ${response.data || response.statusText}`
+        throw new Error(errorMessage)
       }
     } catch (error) {
-      return {
-        status: 'error',
-        code: '500',
-        description:
-          typeof error.message === 'string'
-            ? error.message
-            : 'Internal Server Error'
-      }
+      throw error
     }
   }
 

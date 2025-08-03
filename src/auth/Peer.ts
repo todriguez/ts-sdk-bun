@@ -589,9 +589,25 @@ export class Peer {
     ) {
       await validateCertificates(this.wallet, message, this.certificatesToRequest)
 
+      // Reconstruct VerifiableCertificate instances from plain objects
+      const reconstructedCerts: VerifiableCertificate[] = []
+      for (const cert of message.certificates!) {
+        reconstructedCerts.push(new VerifiableCertificate(
+          cert.type,
+          cert.serialNumber,
+          cert.subject,
+          cert.certifier,
+          cert.revocationOutpoint,
+          cert.fields,
+          cert.keyring,
+          cert.signature,
+          cert.decryptedFields
+        ))
+      }
+
       // Notify listeners
       this.onCertificatesReceivedCallbacks.forEach(cb =>
-        cb(message.identityKey, message.certificates as VerifiableCertificate[])
+        cb(message.identityKey, reconstructedCerts)
       )
     }
 
@@ -770,16 +786,36 @@ export class Peer {
       )
     }
 
-    // We also handle optional validation if there's a requestedCertificates field
-    await validateCertificates(
-      this.wallet,
-      message,
-      message.requestedCertificates
-    )
+    // We also handle optional validation if there's a requestedCertificates field and certificates are present
+    if (message.certificates && message.certificates.length > 0) {
+      await validateCertificates(
+        this.wallet,
+        message,
+        message.requestedCertificates
+      )
+    }
 
+    // Reconstruct VerifiableCertificate instances from plain objects
+    const certificates: VerifiableCertificate[] = []
+    if (message.certificates) {
+      for (const cert of message.certificates) {
+        certificates.push(new VerifiableCertificate(
+          cert.type,
+          cert.serialNumber,
+          cert.subject,
+          cert.certifier,
+          cert.revocationOutpoint,
+          cert.fields,
+          cert.keyring,
+          cert.signature,
+          cert.decryptedFields
+        ))
+      }
+    }
+    
     // Notify any listeners
     this.onCertificatesReceivedCallbacks.forEach(cb => {
-      cb(message.identityKey, message.certificates ?? [])
+      cb(message.identityKey, certificates)
     })
 
     peerSession.lastUpdate = Date.now()

@@ -22,53 +22,63 @@ const testEncryptedValue = Buffer.from('encryptedData') // Use Buffer for cipher
 const testRawValue = 'myTestDataValue'
 const testRawValueBuffer = Buffer.from(testRawValue) // Buffer for raw value
 
-jest.mock('../../script/LockingScript.js', () => {
-  const mockLockingScriptInstance = {
-    toHex: jest.fn(() => testLockingScriptHex) // Default value
-  }
-  return {
-    fromHex: jest.fn(() => mockLockingScriptInstance) // Static method returns mock instance
-  }
-})
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../script/LockingScript.js', () => {
+    const mockLockingScriptInstance = {
+      toHex: jest.fn(() => testLockingScriptHex) // Default value
+    }
+    return {
+      fromHex: jest.fn(() => mockLockingScriptInstance) // Static method returns mock instance
+    }
+  })
+}
 
-jest.mock('../../script/templates/PushDrop.js', () => {
-  const mockLockingScriptInstance = {
-    toHex: jest.fn(() => testLockingScriptHex) // Default value
-  }
-  const mockUnlockerInstance = {
-    // Default sign behavior returns an object with a toHex mock
-    sign: jest.fn().mockResolvedValue({ toHex: jest.fn(() => testUnlockingScriptHex) })
-  }
-  // --- Define the mock instance returned by the PushDrop constructor ---
-  const mockPushDropInstance = {
-    // Default lock behavior returns the mock script
-    lock: jest.fn().mockResolvedValue(mockLockingScriptInstance),
-    // Default unlock behavior returns the mock unlocker
-    unlock: jest.fn().mockReturnValue(mockUnlockerInstance)
-    // Add a mock for the static decode method directly here if needed,
-    // or manage it separately as done below.
-  }
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../script/templates/PushDrop.js', () => {
+    const mockLockingScriptInstance = {
+      toHex: jest.fn(() => testLockingScriptHex) // Default value
+    }
+    const mockUnlockerInstance = {
+      // Default sign behavior returns an object with a toHex mock
+      sign: jest.fn().mockResolvedValue({ toHex: jest.fn(() => testUnlockingScriptHex) })
+    }
+    // --- Define the mock instance returned by the PushDrop constructor ---
+    const mockPushDropInstance = {
+      // Default lock behavior returns the mock script
+      lock: jest.fn().mockResolvedValue(mockLockingScriptInstance),
+      // Default unlock behavior returns the mock unlocker
+      unlock: jest.fn().mockReturnValue(mockUnlockerInstance)
+      // Add a mock for the static decode method directly here if needed,
+      // or manage it separately as done below.
+    }
 
-  // --- Define the mock for the static decode method ---
-  // It needs to be separate because it's static, not on the instance.
-  const mockPushDropDecode = jest.fn()
-  return Object.assign(
-    jest.fn(() => mockPushDropInstance), // Constructor mock
-    { decode: mockPushDropDecode } // Static method mock
-  )
-})
-jest.mock('../../transaction/Transaction.js', () => ({
-  // Static method returns a minimal mock object
-  fromAtomicBEEF: jest.fn(() => ({ /* mock tx object if needed */ }))
-}))
+    // --- Define the mock for the static decode method ---
+    // It needs to be separate because it's static, not on the instance.
+    const mockPushDropDecode = jest.fn()
+    return Object.assign(
+      jest.fn(() => mockPushDropInstance), // Constructor mock
+      { decode: mockPushDropDecode } // Static method mock
+    )
+  })
+}
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../transaction/Transaction.js', () => ({
+    // Static method returns a minimal mock object
+    fromAtomicBEEF: jest.fn(() => ({ /* mock tx object if needed */ }))
+  }))
+}
 
-jest.mock('../../primitives/utils.js', () => ({
-  // Ensure toArray returns Array<number> or Uint8Array
-  toArray: jest.fn((str: string, encoding = 'utf8') => Array.from(Buffer.from(str, encoding as BufferEncoding))),
-  toUTF8: jest.fn((arr: number[] | Uint8Array) => Buffer.from(arr).toString('utf8'))
-}))
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../primitives/utils.js', () => ({
+    // Ensure toArray returns Array<number> or Uint8Array
+    toArray: jest.fn((str: string, encoding = 'utf8') => Array.from(Buffer.from(str, encoding as BufferEncoding))),
+    toUTF8: jest.fn((arr: number[] | Uint8Array) => Buffer.from(arr).toString('utf8'))
+  }))
+}
 
-jest.mock('../../wallet/WalletClient.js', () => jest.fn())
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../wallet/WalletClient.js', () => jest.fn())
+}
 
 // --- Typed Mocks for SDK Components ---
 const MockedLockingScript = LockingScript as jest.Mocked<typeof LockingScript>

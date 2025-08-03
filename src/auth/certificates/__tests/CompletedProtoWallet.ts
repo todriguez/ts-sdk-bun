@@ -198,4 +198,11 @@ export class CompletedProtoWallet
   ): Promise<GetHeaderResult> {
     throw new Error('not implemented')
   }
+
+  // Custom method used by tests - store certificates in memory
+  private certificates: any[] = []
+  
+  async saveCertificate(certificate: any): Promise<void> {
+    this.certificates.push(certificate)
+  }
 }

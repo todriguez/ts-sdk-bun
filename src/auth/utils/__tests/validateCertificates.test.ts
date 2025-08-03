@@ -19,25 +19,27 @@ const mockInstances: Array<{
   decryptFields: jest.Mock<Promise<Record<string, string>>> // ✅ Explicit return type
 }> = []
 
-jest.mock('../../../auth/certificates/VerifiableCertificate', () => {
-  return {
-    VerifiableCertificate: jest.fn().mockImplementation(() => {
-      const instance = {
-        type: 'requested_type',
-        serialNumber: 'valid_serial',
-        subject: 'valid_subject',
-        certifier: 'valid_certifier',
-        revocationOutpoint: 'outpoint',
-        fields: { field1: 'encryptedData1' },
-        decryptedFields: {},
-        verify: mockVerify,
-        decryptFields: mockDecryptFields
-      }
-      mockInstances.push(instance)
-      return instance
-    })
-  }
-})
+if (typeof Bun === 'undefined' && typeof jest !== 'undefined' && jest.mock) {
+  jest.mock('../../../auth/certificates/VerifiableCertificate', () => {
+    return {
+      VerifiableCertificate: jest.fn().mockImplementation(() => {
+        const instance = {
+          type: 'requested_type',
+          serialNumber: 'valid_serial',
+          subject: 'valid_subject',
+          certifier: 'valid_certifier',
+          revocationOutpoint: 'outpoint',
+          fields: { field1: 'encryptedData1' },
+          decryptedFields: {},
+          verify: mockVerify,
+          decryptFields: mockDecryptFields
+        }
+        mockInstances.push(instance)
+        return instance
+      })
+    }
+  })
+}
 
 describe('validateCertificates', () => {
   let verifierWallet

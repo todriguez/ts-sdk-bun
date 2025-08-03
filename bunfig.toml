@@ -1,0 +1,11 @@
+# Bun configuration for BSV TypeScript SDK
+
+[install]
+lockfile = true
+
+[test]
+root = "./src"
+preload = ["./test-mocks.ts"]
+
+[run]
+autoInstall = true

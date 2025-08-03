@@ -1,21 +1,23 @@
-import Transaction from '../../../transaction/Transaction'
+import { describe, it, expect, beforeEach, mock } from "bun:test"
 import { NodejsHttpClient, HttpsNodejs } from '../../../transaction/http/NodejsHttpClient'
 import WhatsOnChainBroadcaster from '../../../transaction/broadcasters/WhatsOnChainBroadcaster'
 import { FetchHttpClient } from '../../../transaction/http/FetchHttpClient'
 
-// Mock Transaction
-jest.mock('../../../transaction/Transaction', () => {
-  class MockTransaction {
-    toHex (): String {
+// Mock Transaction module
+mock.module("../../../transaction/Transaction", () => ({
+  default: class MockTransaction {
+    toHex(): String {
       return 'mocked_transaction_hex'
     }
 
-    toHexEF (): String {
+    toHexEF(): String {
       return 'mocked_transaction_hexEF'
     }
   }
-  return { __esModule: true, default: MockTransaction }
-})
+}))
+
+// Import Transaction after mocking
+import Transaction from '../../../transaction/Transaction'
 
 describe('WhatsOnChainBroadcaster', () => {
   const network = 'main'
@@ -32,7 +34,18 @@ describe('WhatsOnChainBroadcaster', () => {
 
   it('should broadcast successfully using window.fetch', async () => {
     // Mocking window.fetch
-    const mockFetch = mockedFetch(successResponse)
+    const mockFetch = mock(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: {
+        get: (key: string) => {
+          if (key === 'Content-Type') return 'text/plain'
+          return null
+        }
+      },
+      text: async () => 'mocked_txid'
+    }))
     global.window = { fetch: mockFetch } as any
 
     const broadcaster = new WhatsOnChainBroadcaster(network)
@@ -48,10 +61,30 @@ describe('WhatsOnChainBroadcaster', () => {
 
   it('should broadcast successfully using Node.js https', async () => {
     // Mocking Node.js https module
-    mockedHttps(successResponse)
+    const mockRequest = mock((url: string, options: any, callback: Function) => {
+      const mockResponse = {
+        statusCode: 200,
+        statusMessage: 'OK',
+        headers: {
+          'content-type': 'text/plain'
+        },
+        on: mock((event: string, handler: Function) => {
+          if (event === 'data') handler('mocked_txid')
+          if (event === 'end') handler()
+        })
+      }
+      callback(mockResponse)
+      return {
+        on: mock(),
+        write: mock(),
+        end: mock()
+      }
+    })
+    
+    const mockHttps = { request: mockRequest }
     global.window = {} as any
 
-    const broadcaster = new WhatsOnChainBroadcaster(network)
+    const broadcaster = new WhatsOnChainBroadcaster(network, new NodejsHttpClient(mockHttps))
     const response = await broadcaster.broadcast(transaction)
 
     expect(response).toEqual({
@@ -62,7 +95,18 @@ describe('WhatsOnChainBroadcaster', () => {
   })
 
   it('should broadcast successfully using provided fetch', async () => {
-    const mockFetch = mockedFetch(successResponse)
+    const mockFetch = mock(async () => ({
+      ok: true,
+      status: 200,
+      statusText: 'OK',
+      headers: {
+        get: (key: string) => {
+          if (key === 'Content-Type') return 'text/plain'
+          return null
+        }
+      },
+      text: async () => 'mocked_txid'
+    }))
 
     const broadcaster = new WhatsOnChainBroadcaster(
       network,
@@ -79,7 +123,27 @@ describe('WhatsOnChainBroadcaster', () => {
   })
 
   it('should broadcast successfully using provided https', async () => {
-    const mockHttps = mockedHttps(successResponse) as unknown as HttpsNodejs
+    const mockRequest = mock((url: string, options: any, callback: Function) => {
+      const mockResponse = {
+        statusCode: 200,
+        statusMessage: 'OK',
+        headers: {
+          'content-type': 'text/plain'
+        },
+        on: mock((event: string, handler: Function) => {
+          if (event === 'data') handler('mocked_txid')
+          if (event === 'end') handler()
+        })
+      }
+      callback(mockResponse)
+      return {
+        on: mock(),
+        write: mock(),
+        end: mock()
+      }
+    })
+    
+    const mockHttps = { request: mockRequest } as unknown as HttpsNodejs
     const broadcaster = new WhatsOnChainBroadcaster(
       network,
       new NodejsHttpClient(mockHttps)
@@ -95,7 +159,9 @@ describe('WhatsOnChainBroadcaster', () => {
   })
 
   it('should handle network errors', async () => {
-    const mockFetch = jest.fn().mockRejectedValue(new Error('Network error'))
+    const mockFetch = mock(async () => {
+      throw new Error('Network error')
+    })
     global.window = { fetch: mockFetch } as any
 
     const broadcaster = new WhatsOnChainBroadcaster(network)
@@ -110,10 +176,18 @@ describe('WhatsOnChainBroadcaster', () => {
   })
 
   it('should handle non-200 responses', async () => {
-    const mockFetch = mockedFetch({
+    const mockFetch = mock(async () => ({
+      ok: false,
       status: 400,
-      data: 'Bad request'
-    })
+      statusText: 'Bad request',
+      headers: {
+        get: (key: string) => {
+          if (key === 'Content-Type') return 'text/plain'
+          return null
+        }
+      },
+      text: async () => 'Bad request'
+    }))
     global.window = { fetch: mockFetch } as any
 
     const broadcaster = new WhatsOnChainBroadcaster(network)
@@ -126,46 +200,4 @@ describe('WhatsOnChainBroadcaster', () => {
       description: 'Bad request'
     })
   })
-
-  function mockedFetch (response: any): jest.Mock<any, any, any> {
-    return jest.fn().mockResolvedValue({
-      ok: response.status === 200,
-      status: response.status,
-      statusText: response.status === 200 ? 'OK' : 'Bad request',
-      headers: {
-        get (key: string) {
-          if (key === 'Content-Type') {
-            return 'text/plain'
-          }
-        }
-      },
-      text: async () => response.data
-    })
-  }
-
-  function mockedHttps (response: any): { request: Function } {
-    const https = {
-      request: (url, options, callback) => {
-        // eslint-disable-next-line
-        callback({
-          statusCode: response.status,
-          statusMessage: response.status === 200 ? 'OK' : 'Bad request',
-          headers: {
-            'content-type': 'text/plain'
-          },
-          on: (event, handler) => {
-            if (event === 'data') handler(response.data)
-            if (event === 'end') handler()
-          }
-        })
-        return {
-          on: jest.fn(),
-          write: jest.fn(),
-          end: jest.fn()
-        }
-      }
-    }
-    jest.mock('https', () => https)
-    return https
-  }
 })

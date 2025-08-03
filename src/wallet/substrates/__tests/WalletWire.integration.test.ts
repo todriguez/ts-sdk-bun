@@ -15,52 +15,22 @@ describe('WalletWire Integration Tests', () => {
       const wallet = new WalletWireTransceiver(
         new WalletWireProcessor(new CompletedProtoWallet('anyone'))
       )
-      await expect(() => {
-        return (wallet as any).createAction()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).abortAction()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).signAction()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).listOutputs()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).relinquishOutput()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).listActions()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).internalizeAction()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).acquireCertificate()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).proveCertificate()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).listCertificates()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).relinquishCertificate()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).getHeight()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).getHeaderForHeight()
-      }).rejects.toThrow()
+      await expect((wallet as any).createAction()).rejects.toThrow()
+      await expect((wallet as any).abortAction()).rejects.toThrow()
+      await expect((wallet as any).signAction()).rejects.toThrow()
+      await expect((wallet as any).listOutputs()).rejects.toThrow()
+      await expect((wallet as any).relinquishOutput()).rejects.toThrow()
+      await expect((wallet as any).listActions()).rejects.toThrow()
+      await expect((wallet as any).internalizeAction()).rejects.toThrow()
+      await expect((wallet as any).acquireCertificate()).rejects.toThrow()
+      await expect((wallet as any).proveCertificate()).rejects.toThrow()
+      await expect((wallet as any).listCertificates()).rejects.toThrow()
+      await expect((wallet as any).relinquishCertificate()).rejects.toThrow()
+      await expect((wallet as any).getHeight()).rejects.toThrow()
+      await expect((wallet as any).getHeaderForHeight()).rejects.toThrow()
       // TODO: Remove these two from the throw list once they are implemented.
-      await expect(() => {
-        return (wallet as any).discoverByIdentityKey()
-      }).rejects.toThrow()
-      await expect(() => {
-        return (wallet as any).discoverByAttributes()
-      }).rejects.toThrow()
+      await expect((wallet as any).discoverByIdentityKey()).rejects.toThrow()
+      await expect((wallet as any).discoverByAttributes()).rejects.toThrow()
     })
     it('Validates the BRC-3 compliance vector', async () => {
       const wallet = new WalletWireTransceiver(
@@ -176,31 +146,28 @@ describe('WalletWire Integration Tests', () => {
         counterparty: counterpartyKey.toPublicKey().toString()
       })
       await expect(
-        async () =>
-          await counterparty.decrypt({
-            ciphertext,
-            protocolID: [1, 'tests'],
-            keyID: '4',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.decrypt({
+          ciphertext,
+          protocolID: [1, 'tests'],
+          keyID: '4',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.decrypt({
-            ciphertext,
-            protocolID: [2, 'tests'],
-            keyID: '5',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.decrypt({
+          ciphertext,
+          protocolID: [2, 'tests'],
+          keyID: '5',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.decrypt({
-            ciphertext,
-            protocolID: [2, 'tests'],
-            keyID: '4',
-            counterparty: counterpartyKey.toPublicKey().toString()
-          })
+        counterparty.decrypt({
+          ciphertext,
+          protocolID: [2, 'tests'],
+          keyID: '4',
+          counterparty: counterpartyKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
     })
     it('Correctly derives keys for a counterparty', async () => {
@@ -304,44 +271,40 @@ describe('WalletWire Integration Tests', () => {
         counterparty: counterpartyKey.toPublicKey().toString()
       })
       await expect(
-        async () =>
-          await counterparty.verifySignature({
-            signature,
-            data: [0, ...sampleData],
-            protocolID: [2, 'tests'],
-            keyID: '4',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.verifySignature({
+          signature,
+          data: [0, ...sampleData],
+          protocolID: [2, 'tests'],
+          keyID: '4',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.verifySignature({
-            signature,
-            data: sampleData,
-            protocolID: [2, 'wrong'],
-            keyID: '4',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.verifySignature({
+          signature,
+          data: sampleData,
+          protocolID: [2, 'wrong'],
+          keyID: '4',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.verifySignature({
-            signature,
-            data: sampleData,
-            protocolID: [2, 'tests'],
-            keyID: '2',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.verifySignature({
+          signature,
+          data: sampleData,
+          protocolID: [2, 'tests'],
+          keyID: '2',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.verifySignature({
-            signature,
-            data: sampleData,
-            protocolID: [2, 'tests'],
-            keyID: '4',
-            counterparty: counterpartyKey.toPublicKey().toString()
-          })
+        counterparty.verifySignature({
+          signature,
+          data: sampleData,
+          protocolID: [2, 'tests'],
+          keyID: '4',
+          counterparty: counterpartyKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
     })
     it('Computes HMAC over messages verifiable by the counterparty', async () => {
@@ -385,44 +348,40 @@ describe('WalletWire Integration Tests', () => {
         counterparty: counterpartyKey.toPublicKey().toString()
       })
       await expect(
-        async () =>
-          await counterparty.verifyHmac({
-            hmac,
-            data: [0, ...sampleData],
-            protocolID: [2, 'tests'],
-            keyID: '4',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.verifyHmac({
+          hmac,
+          data: [0, ...sampleData],
+          protocolID: [2, 'tests'],
+          keyID: '4',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.verifyHmac({
-            hmac,
-            data: sampleData,
-            protocolID: [2, 'wrong'],
-            keyID: '4',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.verifyHmac({
+          hmac,
+          data: sampleData,
+          protocolID: [2, 'wrong'],
+          keyID: '4',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.verifyHmac({
-            hmac,
-            data: sampleData,
-            protocolID: [2, 'tests'],
-            keyID: '2',
-            counterparty: userKey.toPublicKey().toString()
-          })
+        counterparty.verifyHmac({
+          hmac,
+          data: sampleData,
+          protocolID: [2, 'tests'],
+          keyID: '2',
+          counterparty: userKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
       await expect(
-        async () =>
-          await counterparty.verifyHmac({
-            hmac,
-            data: sampleData,
-            protocolID: [2, 'tests'],
-            keyID: '4',
-            counterparty: counterpartyKey.toPublicKey().toString()
-          })
+        counterparty.verifyHmac({
+          hmac,
+          data: sampleData,
+          protocolID: [2, 'tests'],
+          keyID: '4',
+          counterparty: counterpartyKey.toPublicKey().toString()
+        })
       ).rejects.toThrow()
     })
     it('Uses anyone for creating signatures and self for other operations if no counterparty is provided', async () => {
